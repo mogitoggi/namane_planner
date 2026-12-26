@@ -1,13 +1,4 @@
-import { json, authorized } from "../_lib.js";
-
-async function neis(env, service, params) {
-  const url = new URL("https://open.neis.go.kr/hub/" + service);
-  url.search = new URLSearchParams({ KEY: env.NEIS_KEY, Type: "json", pIndex: "1", pSize: "200", ...params });
-  const body = await (await fetch(url)).json();
-  if (body[service]) return body[service][1].row;
-  if (body.RESULT?.CODE === "INFO-200") return []; // 해당 기간에 데이터 없음
-  throw new Error(body.RESULT?.MESSAGE || "NEIS error");
-}
+import { json, authorized, neis, timetable, schoolEvent } from "../_lib.js";
 
 export async function onRequestGet({ request, env }) {
   if (!(await authorized(request, env))) return json({ error: "auth" }, 401);
@@ -19,11 +10,7 @@ export async function onRequestGet({ request, env }) {
       return json(rows.map((r) => ({ o: r.ATPT_OFCDC_SC_CODE, c: r.SD_SCHUL_CODE, n: r.SCHUL_NM, r: r.LCTN_SC_NM })));
     }
     if (p.has("g")) { // 학급 시간표
-      const code = { ATPT_OFCDC_SC_CODE: p.get("o"), SD_SCHUL_CODE: p.get("c") };
-      const kind = (await neis(env, "schoolInfo", code))[0]?.SCHUL_KND_SC_NM || "";
-      const service = kind.startsWith("초") ? "elsTimetable" : kind.startsWith("중") ? "misTimetable" : kind.startsWith("특수") ? "spsTimetable" : "hisTimetable";
-      const rows = await neis(env, service, { ...code, GRADE: p.get("g"), CLASS_NM: p.get("cl"), TI_FROM_YMD: p.get("from"), TI_TO_YMD: p.get("to"), pSize: "1000" });
-      return json(rows.map((r) => ({ d: r.ALL_TI_YMD, p: Number(r.PERIO), n: r.ITRT_CNTNT || "" })));
+      return json(await timetable(env, { ATPT_OFCDC_SC_CODE: p.get("o"), SD_SCHUL_CODE: p.get("c") }, p.get("g"), p.get("cl"), p.get("from"), p.get("to")));
     }
     const school = { ATPT_OFCDC_SC_CODE: p.get("o"), SD_SCHUL_CODE: p.get("c") };
     const m = p.get("m"); // YYYYMM
@@ -33,7 +20,7 @@ export async function onRequestGet({ request, env }) {
     ]);
     return json({
       meals: meals.map((r) => ({ d: r.MLSV_YMD, t: r.MMEAL_SC_NM, menu: r.DDISH_NM.split(/<br\s*\/?>/i) })),
-      events: events.filter((r) => r.EVENT_NM !== "토요휴업일").map((r) => ({ d: r.AA_YMD, n: r.EVENT_NM, off: !!r.SBTR_DD_SC_NM && r.SBTR_DD_SC_NM !== "해당없음" })),
+      events: events.filter((r) => r.EVENT_NM !== "토요휴업일").map(schoolEvent),
     });
   } catch (e) {
     return json({ error: String(e.message) }, 502);

@@ -32,3 +32,7 @@ Deployments → 최근 배포의 ··· → Retry deployment (3·4번 설정은 
 1. Pages 프로젝트 → Settings → Bindings → Add → **Workers AI** → Variable name: `AI` (대문자 그대로)
 2. Deployments → 최근 배포의 ··· → Retry deployment
 3. 앱의 기록 탭 → 캡처 올리기
+
+## 8. 위젯과 알림 (선택)
+앱의 홈 → **위젯과 알림**에 나오는 순서대로 한다. 위젯 코드는 `public/widget.js`이고, 위젯이 읽는 주소는 `/api/device`이다.
+동기화 암호는 코드에 적지 않고, Scriptable에서 처음 실행할 때 입력한다(아이폰 키체인에 저장).
