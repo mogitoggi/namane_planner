@@ -33,7 +33,7 @@ export async function onRequestGet({ request, env }) {
     ]);
     return json({
       meals: meals.map((r) => ({ d: r.MLSV_YMD, t: r.MMEAL_SC_NM, menu: r.DDISH_NM.split(/<br\s*\/?>/i) })),
-      events: events.filter((r) => r.EVENT_NM !== "토요휴업일").map((r) => ({ d: r.AA_YMD, n: r.EVENT_NM })),
+      events: events.filter((r) => r.EVENT_NM !== "토요휴업일").map((r) => ({ d: r.AA_YMD, n: r.EVENT_NM, off: !!r.SBTR_DD_SC_NM && r.SBTR_DD_SC_NM !== "해당없음" })),
     });
   } catch (e) {
     return json({ error: String(e.message) }, 502);
