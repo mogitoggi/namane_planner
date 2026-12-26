@@ -1,0 +1,34 @@
+import { json, authorized } from "../_lib.js";
+
+async function neis(env, service, params) {
+  const url = new URL("https://open.neis.go.kr/hub/" + service);
+  url.search = new URLSearchParams({ KEY: env.NEIS_KEY, Type: "json", pIndex: "1", pSize: "200", ...params });
+  const body = await (await fetch(url)).json();
+  if (body[service]) return body[service][1].row;
+  if (body.RESULT?.CODE === "INFO-200") return []; // 해당 기간에 데이터 없음
+  throw new Error(body.RESULT?.MESSAGE || "NEIS error");
+}
+
+export async function onRequestGet({ request, env }) {
+  if (!(await authorized(request, env))) return json({ error: "auth" }, 401);
+  if (!env.NEIS_KEY) return json({ error: "nokey" }, 500);
+  const p = new URL(request.url).searchParams;
+  try {
+    if (p.has("q")) {
+      const rows = await neis(env, "schoolInfo", { SCHUL_NM: p.get("q") });
+      return json(rows.map((r) => ({ o: r.ATPT_OFCDC_SC_CODE, c: r.SD_SCHUL_CODE, n: r.SCHUL_NM, r: r.LCTN_SC_NM })));
+    }
+    const school = { ATPT_OFCDC_SC_CODE: p.get("o"), SD_SCHUL_CODE: p.get("c") };
+    const m = p.get("m"); // YYYYMM
+    const [meals, events] = await Promise.all([
+      neis(env, "mealServiceDietInfo", { ...school, MLSV_FROM_YMD: m + "01", MLSV_TO_YMD: m + "31" }),
+      neis(env, "SchoolSchedule", { ...school, AA_FROM_YMD: m + "01", AA_TO_YMD: m + "31" }),
+    ]);
+    return json({
+      meals: meals.map((r) => ({ d: r.MLSV_YMD, t: r.MMEAL_SC_NM, menu: r.DDISH_NM.split(/<br\s*\/?>/i) })),
+      events: events.filter((r) => r.EVENT_NM !== "토요휴업일").map((r) => ({ d: r.AA_YMD, n: r.EVENT_NM })),
+    });
+  } catch (e) {
+    return json({ error: String(e.message) }, 502);
+  }
+}
