@@ -1,4 +1,4 @@
-# 나의 공부 플래너 (Cloudflare Pages)
+# 나만의 플래너 (Cloudflare Pages)
 
 ## 1. GitHub에 올리기
 1. github.com → New repository → 이름 `study-planner`, **Private** → Create
