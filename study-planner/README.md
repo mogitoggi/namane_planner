@@ -27,3 +27,8 @@ Deployments → 최근 배포의 ··· → Retry deployment (3·4번 설정은 
 ## 6. 아이폰·아이패드
 1. Safari에서 `https://<프로젝트이름>.pages.dev` 열기 → 공유 → 홈 화면에 추가
 2. **홈 화면 아이콘으로 연 다음**, 타이머 화면의 설정에서 동기화 암호와 학교 이름 입력
+
+## 7. 열품타 캡처 읽기 (선택)
+1. Pages 프로젝트 → Settings → Bindings → Add → **Workers AI** → Variable name: `AI` (대문자 그대로)
+2. Deployments → 최근 배포의 ··· → Retry deployment
+3. 앱의 기록 탭 → 캡처 올리기

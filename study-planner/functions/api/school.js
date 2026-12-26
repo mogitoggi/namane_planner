@@ -18,6 +18,13 @@ export async function onRequestGet({ request, env }) {
       const rows = await neis(env, "schoolInfo", { SCHUL_NM: p.get("q") });
       return json(rows.map((r) => ({ o: r.ATPT_OFCDC_SC_CODE, c: r.SD_SCHUL_CODE, n: r.SCHUL_NM, r: r.LCTN_SC_NM })));
     }
+    if (p.has("g")) { // 학급 시간표
+      const code = { ATPT_OFCDC_SC_CODE: p.get("o"), SD_SCHUL_CODE: p.get("c") };
+      const kind = (await neis(env, "schoolInfo", code))[0]?.SCHUL_KND_SC_NM || "";
+      const service = kind.startsWith("초") ? "elsTimetable" : kind.startsWith("중") ? "misTimetable" : kind.startsWith("특수") ? "spsTimetable" : "hisTimetable";
+      const rows = await neis(env, service, { ...code, GRADE: p.get("g"), CLASS_NM: p.get("cl"), TI_FROM_YMD: p.get("from"), TI_TO_YMD: p.get("to"), pSize: "1000" });
+      return json(rows.map((r) => ({ d: r.ALL_TI_YMD, p: Number(r.PERIO), n: r.ITRT_CNTNT || "" })));
+    }
     const school = { ATPT_OFCDC_SC_CODE: p.get("o"), SD_SCHUL_CODE: p.get("c") };
     const m = p.get("m"); // YYYYMM
     const [meals, events] = await Promise.all([
