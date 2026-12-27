@@ -30,17 +30,17 @@ const tone = (e) => (e.mock ? MOCK : e.c || PLAIN);
 function sizes() {
   const s = Device.screenSize(), w = Math.min(s.width, s.height);
   if (Device.isPad()) return w >= 1024 ? [170, 378, 378, 795] : w >= 820 ? [155, 342, 342, 715] : w >= 810 ? [146, 320, 320, 669] : [141, 305, 305, 634];
-  return w >= 428 ? [170, 364, 382] : w >= 414 ? [159, 348, 357] : w >= 390 ? [158, 338, 354] : w >= 375 && Math.max(s.width, s.height) > 700 ? [155, 329, 345] : [148, 321, 324];
+  return w >= 428 ? [170, 364, 382] : w >= 402 && w < 414 ? [168, 360, 358] : w >= 414 ? [159, 348, 357] : w >= 390 ? [158, 338, 354] : w >= 375 && Math.max(s.width, s.height) > 700 ? [155, 329, 345] : [148, 321, 324];
 }
 function txt(box, s, size, o = {}) {
   const t = box.addText(String(s));
   t.font = o.bold ? Font.boldSystemFont(size) : Font.systemFont(size);
   t.textColor = o.color || ink; t.lineLimit = 1; t.minimumScaleFactor = o.min || 0.8;
-  if (o.fade) t.textOpacity = 0.5;
   return t;
 }
 function cell(row, w, h) { const c = row.addStack(); c.size = new Size(w, h); return c; }
-function mid(c, draw) { c.centerAlignContent(); c.addSpacer(); draw(c); c.addSpacer(); }
+// 크기를 정한 칸은 내용을 저절로 가운데에 둔다. 좁은 칸에 빈 간격을 넣으면 글자가 잘린다
+function mid(c, draw) { c.centerAlignContent(); draw(c); }
 function weeks(first) {
   const off = first.getDay(), n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), out = [];
   for (let i = 0; i < off + n; i += 7) out.push(Array.from({ length: 7 }, (_, j) => (i + j >= off && i + j < off + n ? i + j - off + 1 : 0)));
@@ -50,7 +50,7 @@ const dayColor = (j) => (j === 0 ? red : ink);
 
 /* 날짜 아래에 일정 이름까지 쓰는 달력 */
 function full(w, by, first, W, H, big) {
-  const cw = Math.floor(W / 7), R = weeks(first), today = key(new Date()), f = big ? 10 : 8.5, ch = big ? 14 : 12;
+  const cw = W / 7, R = weeks(first), today = key(new Date()), f = big ? 10 : 8.5, ch = big ? 14 : 12;
   const head = w.addStack();
   WD.forEach((d, j) => mid(cell(head, cw, 14), (c) => txt(c, d, 9, { color: j === 0 ? red : dim })));
   const rh = Math.floor((H - 14) / R.length), max = Math.max(1, Math.floor((rh - 17) / (ch + 1)));
@@ -66,7 +66,7 @@ function full(w, by, first, W, H, big) {
       for (const e of show) {
         const o = c.addStack(); o.size = new Size(cw, ch + 1); o.setPadding(0, 1, 1, 1);
         const chip = o.addStack(); chip.size = new Size(cw - 2, ch); chip.cornerRadius = 2.5; chip.backgroundColor = new Color(tone(e), e.mock ? 1 : 0.24); chip.setPadding(0, 2, 0, 1); chip.centerAlignContent();
-        txt(chip, e.n, f, { min: 0.85, bold: !!e.mock, color: e.mock ? new Color("#ffffff") : ink, fade: e.done }); chip.addSpacer(0);
+        txt(chip, e.n, f, { min: 0.85, bold: !!e.mock, color: e.mock ? new Color("#ffffff") : ink });
       }
       if (show.length < L.length) mid(cell(c, cw, ch), (z) => txt(z, "+" + (L.length - show.length), 8.5, { color: dim }));
       c.addSpacer();
@@ -75,13 +75,13 @@ function full(w, by, first, W, H, big) {
 }
 /* 일정이 있는 날을 색으로 칠한 작은 달력 */
 function mini(box, by, first, W, H) {
-  const cw = Math.floor(W / 7), R = weeks(first), today = key(new Date()), rh = Math.floor((H - 12) / R.length);
+  const cw = W / 7, R = weeks(first), today = key(new Date()), rh = Math.floor((H - 12) / R.length);
   const head = box.addStack();
   WD.forEach((d, j) => mid(cell(head, cw, 12), (c) => txt(c, d, 8, { color: j === 0 ? red : dim })));
   for (const r of R) {
     const row = box.addStack();
     r.forEach((d, j) => mid(cell(row, cw, rh), (c) => {
-      if (!d) return;
+      if (!d) return c.addSpacer();
       const q = key(new Date(first.getFullYear(), first.getMonth(), d)), L = by[q] || [], now = q === today, s = Math.min(cw, rh) - 1, b = c.addStack();
       b.size = new Size(s, s); b.cornerRadius = now ? s / 2 : 4;
       if (now) b.backgroundColor = ink; else if (L.length) b.backgroundColor = new Color(tone(L[0]), L[0].mock ? 1 : 0.32);
@@ -90,13 +90,34 @@ function mini(box, by, first, W, H) {
   }
 }
 function upcoming(box, list, n) {
-  const L = list.filter((e) => !e.done && gap(e.q) >= 0).slice(0, n);
+  const L = list.filter((e) => gap(e.q) >= 0).slice(0, n);
   if (!L.length) return txt(box, "다가오는 일정이 없습니다", 11, { color: dim });
   L.forEach((e, i) => {
     if (i) box.addSpacer(5);
     const r = box.addStack(), g = gap(e.q); r.centerAlignContent(); r.spacing = 5;
     const bar = r.addStack(); bar.size = new Size(4, 13); bar.cornerRadius = 2; bar.backgroundColor = new Color(tone(e));
     txt(r, e.n, 12, { bold: !!e.mock }); r.addSpacer(); txt(r, g === 0 ? "오늘" : g === 1 ? "내일" : +e.q.slice(5, 7) + "/" + +e.q.slice(8), 11, { color: dim });
+  });
+}
+/* 긴 위젯의 아래쪽: 오늘, 내일, 모레 일정 */
+function three(w, by, W) {
+  const n = new Date(), left = (box, wd, h, t, size, o) => { const c = cell(box, wd, h); c.centerAlignContent(); txt(c, t, size, o); c.addSpacer(); };
+  ["오늘", "내일", "모레"].forEach((name, i) => {
+    const x = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i), L = by[key(x)] || [], more = L.length > 3;
+    const line = w.addStack(); line.size = new Size(W, 1); line.backgroundColor = two("#e4dde6", "#3a353f");
+    w.addSpacer(5);
+    const r = w.addStack(); r.size = new Size(W, 46); r.topAlignContent();
+    const a = r.addStack(); a.layoutVertically(); a.size = new Size(62, 46);
+    left(a, 62, 17, name, 13, { bold: true }); left(a, 62, 14, x.getMonth() + 1 + "/" + x.getDate() + " " + WD[x.getDay()], 10.5, { color: dim }); a.addSpacer();
+    const b = r.addStack(); b.layoutVertically(); b.size = new Size(W - 62, 46);
+    if (!L.length) left(b, W - 62, 16, "일정이 없습니다", 12, { color: dim });
+    (more ? L.slice(0, 2) : L).forEach((e) => {
+      const o = b.addStack(); o.size = new Size(W - 62, 15); o.centerAlignContent(); o.spacing = 6;
+      const bar = o.addStack(); bar.size = new Size(4, 12); bar.cornerRadius = 2; bar.backgroundColor = new Color(tone(e));
+      txt(o, e.n, 12, { bold: !!e.mock }); o.addSpacer(); if (e.t) txt(o, e.t, 10.5, { color: dim });
+    });
+    if (more) left(b, W - 62, 14, "외 " + (L.length - 2) + "개", 10.5, { color: dim });
+    b.addSpacer(); w.addSpacer(3);
   });
 }
 function build(res, family, param) {
@@ -107,7 +128,7 @@ function build(res, family, param) {
   const first = new Date(n.getFullYear(), n.getMonth() + (param.replace(/\s/g, "") === "다음달" ? 1 : 0), 1), by = {}, [sm, mw, lh, xw] = sizes();
   for (const e of res.d.list) (by[e.q] ||= []).push(e);
   if (family === "accessoryRectangular" || family === "accessoryInline" || family === "accessoryCircular") {
-    const e = res.d.list.find((e) => !e.done && gap(e.q) >= 0), g = e && gap(e.q), dd = g ? "D-" + g : "오늘";
+    const e = res.d.list.find((e) => gap(e.q) >= 0), g = e && gap(e.q), dd = g ? "D-" + g : "오늘";
     if (family === "accessoryRectangular") { txt(w, "다음 일정", 11); txt(w, e ? e.n : "없음", 14, { bold: true }); if (e) txt(w, +e.q.slice(5, 7) + "월 " + +e.q.slice(8) + "일 · " + dd, 12); }
     else txt(w, !e ? "일정 없음" : family === "accessoryInline" ? dd + " " + e.n : dd, 12, { bold: true, min: 0.5 });
     return w;
@@ -123,9 +144,11 @@ function build(res, family, param) {
   }
   const xl = family === "extraLarge", W = (xl ? xw || mw : mw) - 2 * P, head = w.addStack(); head.centerAlignContent();
   txt(head, first.getFullYear() + "년 " + m + "월", 15, { bold: true }); head.addSpacer();
-  const e = res.d.list.find((e) => !e.done && (e.mock || e.dday) && gap(e.q) >= 0);
-  txt(head, res.why ? "저장된 내용" : e ? e.n + (gap(e.q) ? " D-" + gap(e.q) : " D-DAY") : "", 11, { color: dim });
-  w.addSpacer(4); full(w, by, first, W, lh - 2 * P - 26, xl); w.addSpacer();
+  const tall = family === "extraLargePortrait", dd = res.d.list.filter((e) => e.dday && gap(e.q) >= 0).slice(0, 2);
+  txt(head, res.why ? "저장된 내용" : dd.map((e) => e.n + (gap(e.q) ? " D-" + gap(e.q) : " D-DAY")).join(" · "), 11, { color: dim, min: 0.6 });
+  w.addSpacer(4);
+  if (tall) { full(w, by, first, W, 2 * lh - sm - 2 * P - 26 - 172, false); w.addSpacer(); three(w, by, W); } // 긴 위젯 높이 = 작은 위젯 3개와 사이 간격 2개
+  else { full(w, by, first, W, lh - 2 * P - 26, xl); w.addSpacer(); }
   return w;
 }
 async function askKey() {

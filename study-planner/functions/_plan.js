@@ -22,9 +22,9 @@ function kit(items) {
   const T = items.ttcfg;
   const subs = ofKind("sub").filter((s) => !s.hidden).sort((a, b) => a.o - b.o);
   const words = (s) => [s.name, ...String(s.alias || "").split(",")].map(norm);
-  const pick = (t, ok) => { let best = "", len = 0; for (const s of subs) for (const w of words(s)) if (w && w.length > len && ok(t, w)) { best = s.id; len = w.length; } return best; };
+  const pick = (t, ok, S = subs) => { let best = "", len = 0; for (const s of S) for (const w of words(s)) if (w && w.length > len && ok(t, w)) { best = s.id; len = w.length; } return best; };
   const detect = (n) => pick(norm(n).replaceAll("수학여행", ""), (t, w) => t.includes(w));
-  const exact = (n) => pick(norm(n), (t, w) => t.startsWith(w) && /^[ⅰ-ⅻ0-9ivxa-e()·.-]*$/.test(t.slice(w.length)));
+  const exact = (n, S) => pick(norm(n), (t, w) => t.startsWith(w) && /^[ⅰ-ⅻ0-9ivxa-e()·.-]*$/.test(t.slice(w.length)), S);
   const hue = (id) => {
     const s = items[id];
     if (s?.k !== "sub") return GRAY;
@@ -37,22 +37,16 @@ function kit(items) {
   const ttl = (c) => c.name || items[c.sub]?.name || "과목 없음";
   const M = {};
   for (const c of ofKind("cls")) if (c.man && !c.yj && c.sub && (c.n || c.name)) M[norm(c.n || c.name)] = c.sub;
-  Object.assign(M, items.cmap?.m);
-  for (const k in M) if (M[k] && (items[M[k]]?.k !== "sub" || items[M[k]].hidden)) delete M[k];
-  const nsub = (n) => {
-    const t = norm(n);
-    if (t in M) return M[t];
-    const x = exact(n);
-    if (x) return x;
-    let best = "", len = 1;
-    for (const s of subs) { const w = norm(s.name); if (w.length > len && t.startsWith(w)) { best = s.id; len = w.length; } }
-    return best;
+  for (const k in items.cmap?.m) if (items.cmap.m[k]) M[k] = items.cmap.m[k];
+  for (const k in M) if (M[k] !== "-" && (items[M[k]]?.k !== "sub" || items[M[k]].hidden)) delete M[k];
+  const head = (t, S) => { let best = "", len = 1; for (const s of S) { const w = norm(s.name); if (w.length > len && t.startsWith(w)) { best = s.id; len = w.length; } } return best; };
+  const auto = (n) => {
+    for (const S of [subs.filter((s) => hue(s.id) !== GRAY), subs])
+      for (const t of new Set([norm(n), norm(n).replace(/^(공통|통합|심화|기초|기본|고급|실용|일반|융합)+/, "")])) { const x = t && (exact(t, S) || head(t, S)); if (x) return x; }
+    return "";
   };
-  const csub = (c) => {
-    if (c.yj) return c.sub;
-    const n = c.n || c.name;
-    return n && norm(n) in M ? M[norm(n)] : c.man ? c.sub : c.n ? nsub(c.n) : c.name && (c.sub ? perOf(c.s) : 1) ? nsub(c.name) : c.sub;
-  };
+  const nsub = (n) => { const m = M[norm(n)]; return m === "-" ? "" : m && hue(m) !== GRAY ? m : auto(n) || m || ""; };
+  const csub = (c) => { const n = c.n || c.name; return c.yj || !n || (!c.man && !c.n && c.sub && !perOf(c.s) && !M[norm(n)]) ? c.sub : nsub(n); };
   return { ofKind, T, detect, hue, perAt, perOf, ttl, csub, nsub, exact };
 }
 
@@ -107,9 +101,9 @@ export function plan({ items, days, rows, events, meals, now, count = 3 }) {
 
   // 할 일과 D-day, 오늘 공부량은 앱처럼 '하루가 시작되는 시각'을 기준으로 한다
   const today = keyOf(now - ds * HR), a = t0(today) + ds * HR, b = a + DAY;
-  const tasks = ofKind("task").filter((t) => !t.done && t.date >= today)
+  const tasks = ofKind("task").filter((t) => t.date >= today)
     .sort((x, y) => x.date.localeCompare(y.date) || (x.time || "99").localeCompare(y.time || "99")).slice(0, 12)
-    .map((t) => { const u = t.sub === "none" ? "" : t.sub || detect(t.title); return { title: t.title, date: t.date, time: t.time || "", dday: t.dday ? 1 : 0, c: u ? hue(u) : "" }; });
+    .map((t) => { const u = t.sub === "none" ? "" : t.sub || detect(t.title); return { title: t.title, date: t.date, time: t.time || "", dday: t.dday && !t.nh ? 1 : 0, c: u ? hue(u) : "" }; });
   let study = 0;
   for (const d in days) for (const x of Object.values(days[d])) {
     if (!x || x.del) continue;
@@ -123,7 +117,7 @@ export function agenda({ items, events, from, to }) {
   const { ofKind, T, detect, hue } = kit(items), out = [];
   for (const t of ofKind("task")) if (t.date >= from && t.date <= to) {
     const u = t.sub === "none" ? "" : t.sub || detect(t.title);
-    out.push({ q: t.date, n: t.title, t: t.time || "", c: u ? hue(u) : "", done: t.done ? 1 : 0, dday: t.dday ? 1 : 0 });
+    out.push({ q: t.date, n: t.title, t: t.time || "", c: u ? hue(u) : "", dday: t.dday && !t.nh ? 1 : 0 });
   }
   const real = new Set();
   for (const e of events) if (/모의고사|모의평가|학력평가|수학능력시험/.test(e.n)) {
@@ -136,5 +130,5 @@ export function agenda({ items, events, from, to }) {
     const n = g === 1 || g === 2 ? a : g === 3 ? b : a === b ? a : [a && "고1·2 " + a, "고3 " + b].filter(Boolean).join(", ");
     if (n) out.push({ q, n, mock: 1 });
   }
-  return out.sort((x, y) => x.q.localeCompare(y.q) || (y.mock || 0) - (x.mock || 0) || (x.done || 0) - (y.done || 0) || (x.t || "99").localeCompare(y.t || "99"));
+  return out.sort((x, y) => x.q.localeCompare(y.q) || (y.mock || 0) - (x.mock || 0) || (x.t || "99").localeCompare(y.t || "99"));
 }

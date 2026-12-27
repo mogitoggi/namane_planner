@@ -79,8 +79,8 @@ function nowBox(box, d, S, why) {
   if (why) txt(box, "저장된 내용 " + hm(d.at), 9, { color: dim });
 }
 function tasksBox(box, d, max) {
-  txt(box, "할 일", 12, { bold: true }); box.addSpacer(5);
-  if (!d.tasks.length) return txt(box, "남은 할 일이 없습니다", 12, { color: dim });
+  txt(box, "일정", 12, { bold: true }); box.addSpacer(5);
+  if (!d.tasks.length) return txt(box, "다가오는 일정이 없습니다", 12, { color: dim });
   d.tasks.slice(0, max).forEach((t, i) => {
     const n = days(t.date);
     if (i) box.addSpacer(5);
@@ -114,7 +114,7 @@ function build(res, family, param) {
   const big = family !== "medium", top = w.addStack(), a = col(top, 122);
   top.spacing = 14;
   nowBox(a, d, S, !res.fresh);
-  const b = col(top), kind = param || "할 일";
+  const b = col(top), kind = param || "일정";
   if (big || kind === "시간표") listBox(b, S, now, big ? 8 : 5); else if (kind === "급식") mealBox(b, S, 7); else tasksBox(b, d, 5);
   b.addSpacer();
   if (big) { w.addSpacer(12); const bot = w.addStack(); bot.spacing = 14; const m = col(bot, 122); mealBox(m, S, 8); m.addSpacer(); const t = col(bot); tasksBox(t, d, 6); t.addSpacer(); w.addSpacer(); }
