@@ -121,19 +121,6 @@ function build(res, family, param) {
   return w;
 }
 
-/* 알림: 앞으로 사흘 치를 아이폰에 미리 맡겨 두므로 그 뒤에는 인터넷이 없어도 울린다 */
-async function remind(d) {
-  const L = d.alarms.filter((x) => x.how === "n" && x.at > Date.now()).slice(0, 45);
-  const want = new Set(L.map((x) => "planner-" + x.id)), old = (await Notification.allPending()).map((n) => n.identifier).filter((i) => i.startsWith("planner-") && !want.has(i));
-  if (old.length) await Notification.removePending(old);
-  for (const x of L) {
-    const n = new Notification();
-    n.identifier = "planner-" + x.id; n.threadIdentifier = "planner"; n.title = x.text; n.body = "나만의 플래너"; n.sound = "default"; n.openURL = SITE;
-    n.setTriggerDate(new Date(x.at));
-    await n.schedule();
-  }
-  return L;
-}
 async function askKey() {
   const a = new Alert(); a.title = "동기화 암호"; a.message = "플래너 설정에 넣은 것과 같은 암호를 입력해 주십시오.";
   a.addSecureTextField("동기화 암호"); a.addAction("저장"); a.addCancelAction("취소");
@@ -142,28 +129,24 @@ async function askKey() {
 async function say(title, message) { const a = new Alert(); a.title = title; a.message = message; a.addAction("확인"); await a.presentAlert(); }
 
 /* 실행 */
-const input = String(args.shortcutParameter || "").trim();
 if (config.runsInWidget) {
   const res = await load();
-  if (res.fresh) try { await remind(res.d); } catch (e) { console.error(e); }
   Script.setWidget(build(res, config.widgetFamily, String(args.widgetParameter || "").trim()));
-} else if (input) { // 단축어: 오늘 남은 '시계 알람' 시각을 목록으로 돌려준다
-  const res = await load();
-  if (!res.fresh) throw new Error(res.why);
-  const today = key(Date.now());
-  Script.setShortcutOutput([...new Set(res.d.alarms.filter((x) => x.how === "a" && x.q === today && x.at > Date.now()).map((x) => x.hm))]);
 } else {
   if (!Keychain.contains(PASS)) await askKey();
   const m = new Alert(); m.title = "나만의 플래너";
-  for (const t of ["작은 위젯 미리보기", "중간 위젯 미리보기", "큰 위젯 미리보기", "알림 예약", "동기화 암호 다시 입력"]) m.addAction(t);
+  for (const t of ["작은 위젯 미리보기", "중간 위젯 미리보기", "큰 위젯 미리보기", "동기화 암호 다시 입력"]) m.addAction(t);
   m.addCancelAction("닫기");
   const i = await m.presentSheet();
-  if (i === 4) await askKey();
+  if (i === 3) await askKey();
   if (i >= 0) {
     const res = await load();
     if (!res.fresh) await say("새 내용을 받지 못했습니다", res.why);
     if (i < 3) { const w = build(res, ["small", "medium", "large"][i], ""); await [() => w.presentSmall(), () => w.presentMedium(), () => w.presentLarge()][i](); }
-    else if (res.fresh) { const L = await remind(res.d); await say("연결되었습니다", L.length ? `알림 ${L.length}개를 예약했습니다.\n처음 알림: ${L[0].q.slice(5).replace("-", "/")} ${L[0].hm} ${L[0].text}` : "예약할 알림이 없습니다. 플래너의 '위젯과 알림'에서 알림 시각을 정해 주십시오."); }
+    else if (res.fresh) await say("연결되었습니다", "이제 홈 화면에 위젯을 추가하면 됩니다.");
+    // 예전 코드가 예약해 둔 알림이 남아 있으면 지운다
+    const old = (await Notification.allPending()).map((n) => n.identifier).filter((x) => x.startsWith("planner-"));
+    if (old.length) await Notification.removePending(old);
   }
 }
 Script.complete();

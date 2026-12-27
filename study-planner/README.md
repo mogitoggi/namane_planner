@@ -33,8 +33,8 @@ Deployments → 최근 배포의 ··· → Retry deployment (3·4번 설정은 
 2. Deployments → 최근 배포의 ··· → Retry deployment
 3. 앱의 기록 탭 → 캡처 올리기
 
-## 8. 위젯과 알림 (선택)
-앱의 홈 → **위젯과 알림**에 나오는 순서대로 한다. 위젯 코드는 `public/widget.js`이고, 위젯이 읽는 주소는 `/api/device`이다.
+## 8. 위젯 (선택)
+앱의 홈 → **위젯**에 나오는 순서대로 한다. 코드는 `public/widget.js`(오늘)와 `public/calendar.js`(캘린더), 위젯이 읽는 주소는 `/api/device`와 `/api/month`이다.
 동기화 암호는 코드에 적지 않고, Scriptable에서 처음 실행할 때 입력한다(아이폰 키체인에 저장).
 
 ## 9. 영어 단어 시험
