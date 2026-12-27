@@ -101,7 +101,8 @@ export function plan({ items, days, rows, events, meals, now, count = 3 }) {
 
   // 할 일과 D-day, 오늘 공부량은 앱처럼 '하루가 시작되는 시각'을 기준으로 한다
   const today = keyOf(now - ds * HR), a = t0(today) + ds * HR, b = a + DAY;
-  const tasks = ofKind("task").filter((t) => t.date >= today)
+  const mocks = Object.entries(items.mdd?.m || {}).map(([date, title]) => ({ title, date, dday: 1, sub: "none" })); // D-day로 켠 모의고사
+  const tasks = [...ofKind("task"), ...mocks].filter((t) => t.date >= today)
     .sort((x, y) => x.date.localeCompare(y.date) || (x.time || "99").localeCompare(y.time || "99")).slice(0, 12)
     .map((t) => { const u = t.sub === "none" ? "" : t.sub || detect(t.title); return { title: t.title, date: t.date, time: t.time || "", dday: t.dday && !t.nh ? 1 : 0, c: u ? hue(u) : "" }; });
   let study = 0;
@@ -122,13 +123,13 @@ export function agenda({ items, events, from, to }) {
   const real = new Set();
   for (const e of events) if (/모의고사|모의평가|학력평가|수학능력시험/.test(e.n)) {
     const q = e.d.slice(0, 4) + "-" + e.d.slice(4, 6) + "-" + e.d.slice(6);
-    if (q >= from && q <= to && !out.some((x) => x.mock && x.q === q && x.n === e.n)) { out.push({ q, n: e.n, mock: 1 }); real.add(q); }
+    if (q >= from && q <= to && !out.some((x) => x.mock && x.q === q && x.n === e.n)) { out.push({ q, n: e.n, mock: 1, dday: items.mdd?.m?.[q] ? 1 : 0 }); real.add(q); }
   }
   if (!items.settings?.school?.n?.includes("중학교")) for (const [q, a, b] of MOCK) {
     if (q < from || q > to || real.has(q)) continue;
     const year = +q.slice(0, 4) - (q.slice(5, 7) < "03" ? 1 : 0), g = T ? T.g + year - (T.y || 2026) : 0;
     const n = g === 1 || g === 2 ? a : g === 3 ? b : a === b ? a : [a && "고1·2 " + a, "고3 " + b].filter(Boolean).join(", ");
-    if (n) out.push({ q, n, mock: 1 });
+    if (n) out.push({ q, n, mock: 1, dday: items.mdd?.m?.[q] ? 1 : 0 });
   }
   return out.sort((x, y) => x.q.localeCompare(y.q) || (y.mock || 0) - (x.mock || 0) || (x.t || "99").localeCompare(y.t || "99"));
 }
