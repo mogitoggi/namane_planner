@@ -32,7 +32,7 @@ function kit(items) {
     for (const i in items) if (i !== id && items[i].k === "sub" && Math.abs(items[i].o - s.o) === 1) return GRAY;
     return s.c;
   };
-  const perAt = (p) => (p < T.lp ? t2m(T.s0) + (p - 1) * (T.len + T.br) : t2m(T.ls) + (p - T.lp) * (T.len + T.br));
+  const perAt = (p, T = items.ttcfg) => (p < T.lp ? t2m(T.s0) + (p - 1) * (T.len + T.br) : t2m(T.ls) + (p - T.lp) * (T.len + T.br));
   const perOf = (m) => { if (T) for (let p = 1; p < 13; p++) if (perAt(p) === m) return p; return 0; };
   const ttl = (c) => c.name || items[c.sub]?.name || "과목 없음";
   const M = {};
@@ -71,7 +71,11 @@ export function plan({ items, days, rows, events, meals, now, count = 3 }) {
     const all = ofKind("cls").filter((c) => c.day === wdi(q)), V = ofKind("vac").find((v) => v.a <= q && q <= v.b);
     if (V) {
       const h = events.find((e) => e.d === ymd(q) && e.off && !/방학|휴업|재량|개학|졸업|종업/.test(e.n));
-      return h ? { off: h.n, list: [] } : { off: "", list: srt(all.filter((c) => c.vac === V.id)) };
+      return h ? { off: h.n, list: [] } : { off: "", list: srt(all.filter((c) => c.vac === V.id).map((c) => {
+        if (!c.vp) return c;
+        const v = { s0: "09:00", len: 50, br: 10, lp: 99, ls: "13:30", ...V }, s = perAt(c.vp, v); // 방학 수업의 교시 시각
+        return { ...c, s, e: s + v.len, p: c.vp };
+      })) };
     }
     const base = all.filter((c) => !c.vac);
     const R = T ? rows.filter((x) => x.d === ymd(q) && x.p > 0 && clean(x.n)) : [];
